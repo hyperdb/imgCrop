@@ -59,7 +59,11 @@ interface API {
   getMediaFiles: () => Promise<DirectoryContents>
   getDirectoryContents: (relativePath: string) => Promise<DirectoryContents>
   copyFilesToDirectory: (filePaths: string[], relativePath: string) => Promise<CopyResult[]>
-  copyFilesFromData: (fileDataArray: Array<{ name: string, data: ArrayBuffer }>, relativePath: string) => Promise<CopyResult[]>
+  copyFilesFromData: (
+    fileDataArray: Array<{ name: string; data: ArrayBuffer }>,
+    relativePath: string,
+    overwriteMode?: boolean
+  ) => Promise<CopyResult[]>
   createDirectory: (relativePath: string, directoryName: string) => Promise<CreateDirectoryResult>
   deleteItem: (relativePath: string, itemName: string) => Promise<DeleteResult>
   getImageThumbnail: (relativePath: string, fileName: string) => Promise<ImageThumbnailResult>

@@ -5,16 +5,16 @@ import { Point, Area } from 'react-easy-crop'
 interface ImageCropDialogProps {
   isOpen: boolean
   onClose: () => void
-  imagePath: string
+
   relativePath: string // Current directory path for loading the image
   fileName: string
-  onSave?: (croppedImageBlob: Blob, fileName: string) => void
+  onSave?: (croppedImageBlob: Blob, fileName: string, isOverwrite: boolean) => void
 }
 
 const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
   isOpen,
   onClose,
-  imagePath: _imagePath,
+
   relativePath,
   fileName,
   onSave
@@ -26,6 +26,7 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
   const [imageDataUrl, setImageDataUrl] = useState<string>('')
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
+  const [overwriteOriginal, setOverwriteOriginal] = useState(false)
 
   const onCropComplete = useCallback((_croppedArea: Area, croppedAreaPixels: Area) => {
     setCroppedAreaPixels(croppedAreaPixels)
@@ -118,16 +119,31 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
   const handleSave = async (): Promise<void> => {
     if (!croppedAreaPixels || !onSave || !imageDataUrl) return
 
+    // Show confirmation dialog if overwriting original file
+    if (overwriteOriginal) {
+      const confirmed = confirm(
+        `元のファイル "${fileName}" を上書きしますか？\n\n※この操作は元に戻せません。`
+      )
+      if (!confirmed) {
+        return
+      }
+    }
+
     try {
       setIsSaving(true)
       const croppedImageBlob = await getCroppedImg(imageDataUrl, croppedAreaPixels)
 
-      // Generate new filename
-      const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
-      const extension = fileName.match(/\.[^/.]+$/)?.[0] || '.jpg'
-      const newFileName = `${nameWithoutExt}_cropped${extension}`
+      // Generate filename based on overwrite option
+      let newFileName: string
+      if (overwriteOriginal) {
+        newFileName = fileName
+      } else {
+        const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+        const extension = fileName.match(/\.[^/.]+$/)?.[0] || '.jpg'
+        newFileName = `${nameWithoutExt}_cropped${extension}`
+      }
 
-      onSave(croppedImageBlob, newFileName)
+      onSave(croppedImageBlob, newFileName, overwriteOriginal)
       onClose()
     } catch (error) {
       console.error('Error cropping image:', error)
@@ -202,6 +218,22 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
             />
             <span>{Math.round(zoom * 100)}%</span>
           </div>
+
+          <div className="overwrite-control">
+            <label className="checkbox-label">
+              <input
+                type="checkbox"
+                checked={overwriteOriginal}
+                onChange={(e) => setOverwriteOriginal(e.target.checked)}
+              />
+              <span className="checkbox-text">元のファイルを上書き</span>
+            </label>
+            <div className="overwrite-warning">
+              {overwriteOriginal && (
+                <span className="warning-text">⚠️ 元のファイルが上書きされます</span>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="crop-actions">
@@ -213,7 +245,11 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
             onClick={handleSave}
             disabled={!croppedAreaPixels || isSaving || !imageDataUrl}
           >
-            {isSaving ? '保存中...' : 'クロップして保存'}
+            {isSaving
+              ? '保存中...'
+              : overwriteOriginal
+                ? 'クロップして上書き保存'
+                : 'クロップして保存'}
           </button>
         </div>
       </div>
@@ -329,6 +365,41 @@ const ImageCropDialog: React.FC<ImageCropDialogProps> = ({
         .zoom-control label {
           font-weight: 500;
           color: #333;
+        }
+
+        .overwrite-control {
+          margin-top: 1rem;
+          padding-top: 1rem;
+          border-top: 1px solid #eee;
+        }
+
+        .checkbox-label {
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          cursor: pointer;
+          font-size: 0.9rem;
+          color: #333;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+          margin: 0;
+          transform: scale(1.1);
+        }
+
+        .checkbox-text {
+          font-weight: 500;
+        }
+
+        .overwrite-warning {
+          margin-top: 0.5rem;
+          min-height: 1.2rem;
+        }
+
+        .warning-text {
+          font-size: 0.8rem;
+          color: #dc3545;
+          font-weight: 500;
         }
 
         .zoom-control input[type="range"] {

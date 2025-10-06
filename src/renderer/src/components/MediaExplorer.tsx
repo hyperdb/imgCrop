@@ -34,7 +34,7 @@ const MediaExplorer: React.FC = () => {
   const [currentMediaDirectory, setCurrentMediaDirectory] = useState<string>('')
 
   useEffect(() => {
-    const initializeComponent = async () => {
+    const initializeComponent = async (): Promise<void> => {
       // Get current media directory
       try {
         const result = await window.api.getCurrentMediaDirectory()
@@ -217,7 +217,8 @@ const MediaExplorer: React.FC = () => {
   // Save cropped image
   const handleSaveCroppedImage = async (
     croppedImageBlob: Blob,
-    newFileName: string
+    newFileName: string,
+    isOverwrite: boolean
   ): Promise<void> => {
     try {
       // Convert blob to ArrayBuffer
@@ -233,7 +234,8 @@ const MediaExplorer: React.FC = () => {
 
       const results = await window.api.copyFilesFromData(
         fileDataArray,
-        directoryContents.currentPath
+        directoryContents.currentPath,
+        isOverwrite
       )
 
       const successCount = results.filter((r) => r.success).length
@@ -328,6 +330,7 @@ const MediaExplorer: React.FC = () => {
 
       for (let i = 0; i < files.length; i++) {
         const file = files[i]
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const electronFile = file as any
 
         console.log(`File ${i}:`, {
@@ -354,7 +357,8 @@ const MediaExplorer: React.FC = () => {
       // Copy files to current directory using file data
       const results = await window.api.copyFilesFromData(
         fileDataArray,
-        directoryContents.currentPath
+        directoryContents.currentPath,
+        false // Drag & drop doesn't overwrite files
       ) // Check results
       const successful = results.filter((r) => r.success)
       const failed = results.filter((r) => !r.success)
@@ -536,7 +540,6 @@ const MediaExplorer: React.FC = () => {
         <ImageCropDialog
           isOpen={showCropDialog}
           onClose={handleCloseCropDialog}
-          imagePath={selectedImageFile.path}
           relativePath={directoryContents.currentPath}
           fileName={selectedImageFile.name}
           onSave={handleSaveCroppedImage}

@@ -10,18 +10,17 @@ const api = {
     ipcRenderer.invoke('copy-files-to-directory', filePaths, relativePath),
   copyFilesFromData: (
     fileDataArray: Array<{ name: string; data: ArrayBuffer }>,
-    relativePath: string
-  ) => ipcRenderer.invoke('copy-files-from-data', fileDataArray, relativePath),
+    relativePath: string,
+    overwriteMode = false
+  ) => ipcRenderer.invoke('copy-files-from-data', fileDataArray, relativePath, overwriteMode),
   createDirectory: (relativePath: string, directoryName: string) =>
     ipcRenderer.invoke('create-directory', relativePath, directoryName),
   deleteItem: (relativePath: string, itemName: string) =>
     ipcRenderer.invoke('delete-item', relativePath, itemName),
   getImageThumbnail: (relativePath: string, fileName: string) =>
     ipcRenderer.invoke('get-image-thumbnail', relativePath, fileName),
-  selectMediaDirectory: () =>
-    ipcRenderer.invoke('select-media-directory'),
-  getCurrentMediaDirectory: () =>
-    ipcRenderer.invoke('get-current-media-directory')
+  selectMediaDirectory: () => ipcRenderer.invoke('select-media-directory'),
+  getCurrentMediaDirectory: () => ipcRenderer.invoke('get-current-media-directory')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to

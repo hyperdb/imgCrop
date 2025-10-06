@@ -71,7 +71,7 @@ app.whenReady().then(() => {
       if (settings.mediaDirectory && existsSync(settings.mediaDirectory)) {
         return settings
       }
-    } catch (error) {
+    } catch {
       console.log('Settings file not found or invalid, using default')
     }
 
@@ -129,216 +129,262 @@ app.whenReady().then(() => {
   })
 
   // Copy files to media directory
-  ipcMain.handle('copy-files-to-directory', async (_, filePaths: string[], relativePath: string) => {
-    try {
-      const targetDir = join(mediaDir, relativePath)
+  ipcMain.handle(
+    'copy-files-to-directory',
+    async (_, filePaths: string[], relativePath: string) => {
+      try {
+        const targetDir = join(mediaDir, relativePath)
 
-      // Security check: ensure the target directory is within the media directory
-      if (!targetDir.startsWith(mediaDir)) {
-        throw new Error('Access denied: Directory is outside media folder')
-      }
-
-      // Ensure target directory exists
-      await fs.mkdir(targetDir, { recursive: true })
-
-      const results: Array<{
-        success: boolean
-        fileName: string
-        originalPath?: string
-        newPath?: string
-        error?: string
-      }> = []
-      for (const filePath of filePaths) {
-        try {
-          // Validate filePath
-          if (!filePath || typeof filePath !== 'string') {
-            results.push({
-              success: false,
-              fileName: 'unknown',
-              error: 'Invalid file path'
-            })
-            continue
-          }
-
-          // Debug log
-          console.log('Processing file:', filePath)
-          console.log('Target directory:', targetDir)
-
-          // Check if source file exists
-          try {
-            await fs.access(filePath)
-          } catch (err) {
-            console.error('Source file not found:', filePath, err)
-            results.push({
-              success: false,
-              fileName: filePath.split(/[/\\]/).pop() || 'unknown',
-              error: `Source file not found: ${filePath}`
-            })
-            continue
-          }
-
-          // Check if file is an image
-          const fileName = filePath.split(/[/\\]/).pop() || 'unknown'
-          const ext = fileName.toLowerCase()
-          const isImage = /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(ext)
-
-          console.log('File name:', fileName, 'Is image:', isImage)
-
-          if (!isImage) {
-            results.push({
-              success: false,
-              fileName,
-              error: 'Not an image file'
-            })
-            continue
-          }
-
-          // Generate unique filename if file already exists
-          let destFileName = fileName
-          let counter = 1
-          let destPath = join(targetDir, destFileName)
-
-          while (true) {
-            try {
-              await fs.access(destPath)
-              // File exists, generate new name
-              const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
-              const fileExt = fileName.match(/\.[^/.]+$/)?.[0] || ''
-              destFileName = `${nameWithoutExt}_${counter}${fileExt}`
-              destPath = join(targetDir, destFileName)
-              counter++
-            } catch {
-              // File doesn't exist, we can use this name
-              break
-            }
-          }
-
-          // Copy the file
-          console.log('Copying file from:', filePath, 'to:', destPath)
-          await fs.copyFile(filePath, destPath)
-          console.log('File copied successfully')
-          results.push({
-            success: true,
-            fileName: destFileName,
-            originalPath: filePath,
-            newPath: destPath
-          })
-        } catch (error) {
-          const safeFileName = (filePath && typeof filePath === 'string')
-            ? filePath.split(/[/\\]/).pop() || 'unknown'
-            : 'unknown'
-          results.push({
-            success: false,
-            fileName: safeFileName,
-            error: error instanceof Error ? error.message : 'Unknown error'
-          })
+        // Security check: ensure the target directory is within the media directory
+        if (!targetDir.startsWith(mediaDir)) {
+          throw new Error('Access denied: Directory is outside media folder')
         }
-      }
 
-      return results
-    } catch (error) {
-      throw new Error(`Failed to copy files: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        // Ensure target directory exists
+        await fs.mkdir(targetDir, { recursive: true })
+
+        const results: Array<{
+          success: boolean
+          fileName: string
+          originalPath?: string
+          newPath?: string
+          error?: string
+        }> = []
+
+        for (const filePath of filePaths) {
+          try {
+            // Validate filePath
+            if (!filePath || typeof filePath !== 'string') {
+              results.push({
+                success: false,
+                fileName: 'unknown',
+                error: 'Invalid file path'
+              })
+              continue
+            }
+
+            // Debug log
+            console.log('Processing file:', filePath)
+            console.log('Target directory:', targetDir)
+
+            // Check if source file exists
+            try {
+              await fs.access(filePath)
+            } catch (err) {
+              console.error('Source file not found:', filePath, err)
+              results.push({
+                success: false,
+                fileName: filePath.split(/[/\\]/).pop() || 'unknown',
+                error: `Source file not found: ${filePath}`
+              })
+              continue
+            }
+
+            // Check if file is an image
+            const fileName = filePath.split(/[/\\]/).pop() || 'unknown'
+            const ext = fileName.toLowerCase()
+            const isImage = /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(ext)
+
+            console.log('File name:', fileName, 'Is image:', isImage)
+
+            if (!isImage) {
+              results.push({
+                success: false,
+                fileName,
+                error: 'Not an image file'
+              })
+              continue
+            }
+
+            // Generate unique filename if file already exists
+            let destFileName = fileName
+            let counter = 1
+            let destPath = join(targetDir, destFileName)
+
+            while (true) {
+              try {
+                await fs.access(destPath)
+                // File exists, generate new name
+                const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+                const fileExt = fileName.match(/\.[^/.]+$/)?.[0] || ''
+                destFileName = `${nameWithoutExt}_${counter}${fileExt}`
+                destPath = join(targetDir, destFileName)
+                counter++
+              } catch {
+                // File doesn't exist, we can use this name
+                break
+              }
+            }
+
+            // Copy the file
+            console.log('Copying file from:', filePath, 'to:', destPath)
+            await fs.copyFile(filePath, destPath)
+            console.log('File copied successfully')
+            results.push({
+              success: true,
+              fileName: destFileName,
+              originalPath: filePath,
+              newPath: destPath
+            })
+          } catch (error) {
+            const safeFileName =
+              filePath && typeof filePath === 'string'
+                ? filePath.split(/[/\\]/).pop() || 'unknown'
+                : 'unknown'
+            results.push({
+              success: false,
+              fileName: safeFileName,
+              error: error instanceof Error ? error.message : 'Unknown error'
+            })
+          }
+        }
+
+        return results
+      } catch (error) {
+        throw new Error(
+          `Failed to copy files: ${error instanceof Error ? error.message : 'Unknown error'}`
+        )
+      }
     }
-  })
+  )
 
   // Copy files from data buffers (alternative method for drag & drop)
-  ipcMain.handle('copy-files-from-data', async (_, fileDataArray: Array<{ name: string, data: ArrayBuffer }>, relativePath: string) => {
-    try {
-      const targetDir = join(mediaDir, relativePath)
+  ipcMain.handle(
+    'copy-files-from-data',
+    async (
+      _,
+      fileDataArray: Array<{ name: string; data: ArrayBuffer }>,
+      relativePath: string,
+      overwriteMode = false
+    ) => {
+      try {
+        const targetDir = join(mediaDir, relativePath)
 
-      // Security check: ensure the target directory is within the media directory
-      if (!targetDir.startsWith(mediaDir)) {
-        throw new Error('Access denied: Directory is outside media folder')
-      }
+        // Security check: ensure the target directory is within the media directory
+        if (!targetDir.startsWith(mediaDir)) {
+          throw new Error('Access denied: Directory is outside media folder')
+        }
 
-      // Ensure target directory exists
-      await fs.mkdir(targetDir, { recursive: true })
+        // Ensure target directory exists
+        await fs.mkdir(targetDir, { recursive: true })
 
-      const results: Array<{
-        success: boolean
-        fileName: string
-        originalPath?: string
-        newPath?: string
-        error?: string
-      }> = []
+        const results: Array<{
+          success: boolean
+          fileName: string
+          originalPath?: string
+          newPath?: string
+          error?: string
+        }> = []
 
-      for (const fileData of fileDataArray) {
-        try {
-          console.log('Processing file data:', fileData.name)
+        for (const fileData of fileDataArray) {
+          try {
+            console.log('Processing file data:', fileData.name)
 
-          // Validate file name
-          if (!fileData.name || !fileData.data) {
+            // Validate file name
+            if (!fileData.name || !fileData.data) {
+              results.push({
+                success: false,
+                fileName: fileData.name || 'unknown',
+                error: 'Invalid file data'
+              })
+              continue
+            }
+
+            // Check if file is an image
+            const fileName = fileData.name
+            const ext = fileName.toLowerCase()
+            const isImage = /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(ext)
+
+            console.log('File name:', fileName, 'Is image:', isImage)
+
+            if (!isImage) {
+              results.push({
+                success: false,
+                fileName,
+                error: 'Not an image file'
+              })
+              continue
+            }
+
+            // Handle file naming based on overwrite mode
+            let destFileName = fileName
+            let destPath = join(targetDir, destFileName)
+            let backupPath: string | null = null
+
+            if (overwriteMode) {
+              // Overwrite mode: check if file exists and create backup
+              try {
+                await fs.access(destPath)
+                // File exists, create backup with timestamp
+                const timestamp = Date.now()
+                const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+                const fileExt = fileName.match(/\.[^/.]+$/)?.[0] || ''
+                backupPath = join(targetDir, `${nameWithoutExt}_backup_${timestamp}${fileExt}`)
+
+                console.log('Creating backup of existing file:', backupPath)
+                await fs.copyFile(destPath, backupPath)
+              } catch {
+                // File doesn't exist, no backup needed
+              }
+            } else {
+              // Normal mode: generate unique filename if file already exists
+              let counter = 1
+              while (true) {
+                try {
+                  await fs.access(destPath)
+                  // File exists, generate new name
+                  const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
+                  const fileExt = fileName.match(/\.[^/.]+$/)?.[0] || ''
+                  destFileName = `${nameWithoutExt}_${counter}${fileExt}`
+                  destPath = join(targetDir, destFileName)
+                  counter++
+                } catch {
+                  // File doesn't exist, we can use this name
+                  break
+                }
+              }
+            }
+
+            // Write file data
+            console.log('Writing file data to:', destPath)
+            const buffer = Buffer.from(fileData.data)
+            await fs.writeFile(destPath, buffer)
+            console.log('File written successfully')
+
+            // Clean up backup if overwrite was successful
+            if (backupPath) {
+              try {
+                await fs.unlink(backupPath)
+                console.log('Backup file cleaned up:', backupPath)
+              } catch (err) {
+                console.warn('Could not clean up backup file:', backupPath, err)
+              }
+            }
+
+            results.push({
+              success: true,
+              fileName: destFileName,
+              originalPath: fileName,
+              newPath: destPath
+            })
+          } catch (error) {
+            console.error('Error processing file data:', fileData.name, error)
             results.push({
               success: false,
               fileName: fileData.name || 'unknown',
-              error: 'Invalid file data'
+              error: error instanceof Error ? error.message : 'Unknown error'
             })
-            continue
           }
-
-          // Check if file is an image
-          const fileName = fileData.name
-          const ext = fileName.toLowerCase()
-          const isImage = /\.(jpg|jpeg|png|gif|bmp|webp|svg)$/i.test(ext)
-
-          console.log('File name:', fileName, 'Is image:', isImage)
-
-          if (!isImage) {
-            results.push({
-              success: false,
-              fileName,
-              error: 'Not an image file'
-            })
-            continue
-          }
-
-          // Generate unique filename if file already exists
-          let destFileName = fileName
-          let counter = 1
-          let destPath = join(targetDir, destFileName)
-
-          while (true) {
-            try {
-              await fs.access(destPath)
-              // File exists, generate new name
-              const nameWithoutExt = fileName.replace(/\.[^/.]+$/, '')
-              const fileExt = fileName.match(/\.[^/.]+$/)?.[0] || ''
-              destFileName = `${nameWithoutExt}_${counter}${fileExt}`
-              destPath = join(targetDir, destFileName)
-              counter++
-            } catch {
-              // File doesn't exist, we can use this name
-              break
-            }
-          }
-
-          // Write file data
-          console.log('Writing file data to:', destPath)
-          const buffer = Buffer.from(fileData.data)
-          await fs.writeFile(destPath, buffer)
-          console.log('File written successfully')
-
-          results.push({
-            success: true,
-            fileName: destFileName,
-            originalPath: fileName,
-            newPath: destPath
-          })
-        } catch (error) {
-          console.error('Error processing file data:', fileData.name, error)
-          results.push({
-            success: false,
-            fileName: fileData.name || 'unknown',
-            error: error instanceof Error ? error.message : 'Unknown error'
-          })
         }
-      }
 
-      return results
-    } catch (error) {
-      throw new Error(`Failed to copy files from data: ${error instanceof Error ? error.message : 'Unknown error'}`)
+        return results
+      } catch (error) {
+        throw new Error(
+          `Failed to copy files from data: ${error instanceof Error ? error.message : 'Unknown error'}`
+        )
+      }
     }
-  })
+  )
 
   // Create new directory
   ipcMain.handle('create-directory', async (_, relativePath: string, directoryName: string) => {
@@ -383,7 +429,9 @@ app.whenReady().then(() => {
         path: newDirPath
       }
     } catch (error) {
-      throw new Error(`Failed to create directory: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      throw new Error(
+        `Failed to create directory: ${error instanceof Error ? error.message : 'Unknown error'}`
+      )
     }
   })
 
@@ -431,7 +479,9 @@ app.whenReady().then(() => {
       }
     } catch (error) {
       console.error('Delete item error:', error)
-      throw new Error(`Failed to delete item: ${error instanceof Error ? error.message : 'Unknown error'}`)
+      throw new Error(
+        `Failed to delete item: ${error instanceof Error ? error.message : 'Unknown error'}`
+      )
     }
   })
 
@@ -544,7 +594,20 @@ app.whenReady().then(() => {
   })
 
   // Helper function to get directory contents
-  const getDirectoryContents = async (dirPath: string) => {
+  const getDirectoryContents = async (
+    dirPath: string
+  ): Promise<{
+    files: Array<{
+      name: string
+      type: 'directory' | 'image'
+      path: string
+      relativePath: string
+      size?: number
+      modified?: Date
+    }>
+    currentPath: string
+    isRootDirectory?: boolean
+  }> => {
     try {
       const files = await fs.readdir(dirPath, { withFileTypes: true })
       const mediaFiles: Array<{
@@ -559,7 +622,7 @@ app.whenReady().then(() => {
       for (const file of files) {
         const filePath = join(dirPath, file.name)
         const stats = await fs.stat(filePath)
-        const relativePath = filePath.replace(mediaDir, '').replace(/^[\\\/]/, '')
+        const relativePath = filePath.replace(mediaDir, '').replace(/^[\\/]/, '')
 
         if (file.isDirectory()) {
           mediaFiles.push({
@@ -590,7 +653,7 @@ app.whenReady().then(() => {
 
       return {
         files: mediaFiles,
-        currentPath: dirPath.replace(mediaDir, '').replace(/^[\\\/]/, '') || '',
+        currentPath: dirPath.replace(mediaDir, '').replace(/^[\\/]/, '') || '',
         isRootDirectory: dirPath === mediaDir
       }
     } catch (error) {
