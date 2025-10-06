@@ -31,9 +31,23 @@ const MediaExplorer: React.FC = () => {
   const [thumbnailCache, setThumbnailCache] = useState<Record<string, string>>({})
   const [showCropDialog, setShowCropDialog] = useState(false)
   const [selectedImageFile, setSelectedImageFile] = useState<MediaFile | null>(null)
+  const [currentMediaDirectory, setCurrentMediaDirectory] = useState<string>('')
 
   useEffect(() => {
-    loadDirectory('')
+    const initializeComponent = async () => {
+      // Get current media directory
+      try {
+        const result = await window.api.getCurrentMediaDirectory()
+        setCurrentMediaDirectory(result.path)
+      } catch (error) {
+        console.error('Failed to get current media directory:', error)
+      }
+
+      // Load directory contents
+      await loadDirectory('')
+    }
+
+    initializeComponent()
   }, [])
 
   const loadDirectory = async (relativePath: string): Promise<void> => {
@@ -240,6 +254,25 @@ const MediaExplorer: React.FC = () => {
     }
   }
 
+  // Change media directory
+  const handleChangeMediaDirectory = async (): Promise<void> => {
+    try {
+      const result = await window.api.selectMediaDirectory()
+
+      if (result.success && result.path) {
+        setCurrentMediaDirectory(result.path)
+        // Reset to root of new directory
+        await loadDirectory('')
+        alert(`メディアディレクトリを変更しました:\n${result.path}`)
+      } else if (!result.canceled && result.error) {
+        alert(`ディレクトリの変更に失敗しました: ${result.error}`)
+      }
+    } catch (error) {
+      console.error('Error changing media directory:', error)
+      alert('ディレクトリの変更中にエラーが発生しました')
+    }
+  }
+
   // Check if file is an image
   const isImageFile = (fileName: string): boolean => {
     const ext = fileName.toLowerCase()
@@ -353,8 +386,18 @@ const MediaExplorer: React.FC = () => {
       <div className="media-header">
         <div className="path-section">
           <h3>Media Directory</h3>
+          <div className="media-directory-path">
+            📂 {currentMediaDirectory}
+            <button
+              className="change-directory-btn"
+              onClick={handleChangeMediaDirectory}
+              title="メディアディレクトリを変更"
+            >
+              📁 変更
+            </button>
+          </div>
           {!directoryContents.isRootDirectory && (
-            <div className="breadcrumb">📁 media/{directoryContents.currentPath}</div>
+            <div className="breadcrumb">📁 {directoryContents.currentPath}</div>
           )}
         </div>
         <div className="header-actions">
@@ -526,6 +569,37 @@ const MediaExplorer: React.FC = () => {
         .path-section h3 {
           margin: 0;
           color: #333;
+        }
+
+        .media-directory-path {
+          font-size: 0.75em;
+          color: #555;
+          margin-top: 0.25rem;
+          font-family: monospace;
+          display: flex;
+          align-items: center;
+          gap: 0.5rem;
+          background: #f8f9fa;
+          padding: 0.25rem 0.5rem;
+          border-radius: 4px;
+          word-break: break-all;
+        }
+
+        .change-directory-btn {
+          padding: 0.15rem 0.4rem;
+          font-size: 0.7rem;
+          border: 1px solid #28a745;
+          background: #fff;
+          color: #28a745;
+          border-radius: 3px;
+          cursor: pointer;
+          transition: all 0.2s ease;
+          white-space: nowrap;
+        }
+
+        .change-directory-btn:hover {
+          background: #28a745;
+          color: #fff;
         }
 
         .breadcrumb {

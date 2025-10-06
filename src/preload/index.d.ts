@@ -44,6 +44,17 @@ interface ImageThumbnailResult {
   error?: string
 }
 
+interface SelectDirectoryResult {
+  success: boolean
+  path?: string
+  canceled?: boolean
+  error?: string
+}
+
+interface CurrentDirectoryResult {
+  path: string
+}
+
 interface API {
   getMediaFiles: () => Promise<DirectoryContents>
   getDirectoryContents: (relativePath: string) => Promise<DirectoryContents>
@@ -52,6 +63,8 @@ interface API {
   createDirectory: (relativePath: string, directoryName: string) => Promise<CreateDirectoryResult>
   deleteItem: (relativePath: string, itemName: string) => Promise<DeleteResult>
   getImageThumbnail: (relativePath: string, fileName: string) => Promise<ImageThumbnailResult>
+  selectMediaDirectory: () => Promise<SelectDirectoryResult>
+  getCurrentMediaDirectory: () => Promise<CurrentDirectoryResult>
 }
 
 declare global {

@@ -1,8 +1,9 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { promises as fs } from 'fs'
+import { existsSync } from 'fs'
 
 function createWindow(): void {
   // Create the browser window.
@@ -54,11 +55,51 @@ app.whenReady().then(() => {
   // IPC test
   ipcMain.on('ping', () => console.log('pong'))
 
-  // Media directory management
-  const mediaDir = join(process.cwd(), 'media')
+  // Settings management
+  const settingsPath = join(app.getPath('userData'), 'settings.json')
 
-  // Create media directory if it doesn't exist
-  const initializeMediaDir = async (): Promise<void> => {
+  interface AppSettings {
+    mediaDirectory: string
+  }
+
+  const loadSettings = async (): Promise<AppSettings> => {
+    try {
+      const data = await fs.readFile(settingsPath, 'utf-8')
+      const settings = JSON.parse(data) as AppSettings
+
+      // Validate that the directory exists
+      if (settings.mediaDirectory && existsSync(settings.mediaDirectory)) {
+        return settings
+      }
+    } catch (error) {
+      console.log('Settings file not found or invalid, using default')
+    }
+
+    // Return default settings
+    return {
+      mediaDirectory: join(process.cwd(), 'media')
+    }
+  }
+
+  const saveSettings = async (settings: AppSettings): Promise<void> => {
+    try {
+      await fs.writeFile(settingsPath, JSON.stringify(settings, null, 2))
+      console.log('Settings saved:', settings)
+    } catch (error) {
+      console.error('Failed to save settings:', error)
+      throw error
+    }
+  }
+
+  // Load settings and initialize media directory
+  let currentSettings: AppSettings
+  let mediaDir: string
+
+  const initializeApp = async (): Promise<void> => {
+    currentSettings = await loadSettings()
+    mediaDir = currentSettings.mediaDirectory
+
+    // Create media directory if it doesn't exist
     try {
       await fs.access(mediaDir)
     } catch {
@@ -67,8 +108,8 @@ app.whenReady().then(() => {
     }
   }
 
-  // Initialize media directory on startup
-  initializeMediaDir().catch(console.error)
+  // Initialize app on startup
+  initializeApp().catch(console.error)
 
   // Get media directory contents
   ipcMain.handle('get-media-files', async () => {
@@ -454,6 +495,51 @@ app.whenReady().then(() => {
         error: error instanceof Error ? error.message : 'Unknown error',
         fileName
       }
+    }
+  })
+
+  // Select new media directory
+  ipcMain.handle('select-media-directory', async () => {
+    try {
+      const result = await dialog.showOpenDialog({
+        properties: ['openDirectory'],
+        title: 'メディアディレクトリを選択',
+        defaultPath: mediaDir
+      })
+
+      if (result.canceled || !result.filePaths.length) {
+        return {
+          success: false,
+          canceled: true
+        }
+      }
+
+      const selectedPath = result.filePaths[0]
+
+      // Update settings and save
+      currentSettings.mediaDirectory = selectedPath
+      await saveSettings(currentSettings)
+
+      // Update current mediaDir variable
+      mediaDir = selectedPath
+
+      return {
+        success: true,
+        path: selectedPath
+      }
+    } catch (error) {
+      console.error('Select directory error:', error)
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      }
+    }
+  })
+
+  // Get current media directory
+  ipcMain.handle('get-current-media-directory', () => {
+    return {
+      path: mediaDir
     }
   })
 

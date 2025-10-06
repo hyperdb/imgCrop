@@ -17,7 +17,11 @@ const api = {
   deleteItem: (relativePath: string, itemName: string) =>
     ipcRenderer.invoke('delete-item', relativePath, itemName),
   getImageThumbnail: (relativePath: string, fileName: string) =>
-    ipcRenderer.invoke('get-image-thumbnail', relativePath, fileName)
+    ipcRenderer.invoke('get-image-thumbnail', relativePath, fileName),
+  selectMediaDirectory: () =>
+    ipcRenderer.invoke('select-media-directory'),
+  getCurrentMediaDirectory: () =>
+    ipcRenderer.invoke('get-current-media-directory')
 }
 
 // Use `contextBridge` APIs to expose Electron APIs to
